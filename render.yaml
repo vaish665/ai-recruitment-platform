@@ -1,0 +1,77 @@
+# Render Blueprint — Free-Tier FastAPI Backend (uses external Supabase PostgreSQL)
+# Docs: https://docs.render.com/blueprint-spec
+
+services:
+  - type: web
+    name: smartrecruit-api
+    runtime: python
+    rootDir: backend
+    plan: free
+    region: singapore
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: APP_NAME
+        value: SmartRecruit AI
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: SECRET_KEY
+        generateValue: true
+      # Set this in Render Dashboard to your Supabase PostgreSQL Session Pooler URI:
+      # postgresql://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:6543/postgres?sslmode=require
+      - key: DATABASE_URL
+        sync: false
+      # Set this to your exact Vercel production URL (no trailing slash), e.g.:
+      # https://smartrecruit-ai.vercel.app
+      - key: CORS_ORIGINS
+        sync: false
+      # Optional regex for Vercel preview URLs: ^https://.*\.vercel\.app$
+      - key: CORS_ORIGIN_REGEX
+        sync: false
+      - key: JOB_SYNC_INTERVAL_MINUTES
+        value: "120"
+      - key: JOB_SYNC_ON_STARTUP
+        value: "true"
+      - key: ENABLE_REMOTIVE
+        value: "true"
+      - key: ENABLE_ARBEITNOW
+        value: "true"
+      # Optional authorized external job provider keys (keep secret in Render Dashboard)
+      - key: ADZUNA_APP_ID
+        sync: false
+      - key: ADZUNA_APP_KEY
+        sync: false
+      - key: JSEARCH_API_KEY
+        sync: false
+      - key: JOOBLE_API_KEY
+        sync: false
+      # Optional AI / LLM / Sandbox / STT / SMTP / Admin seed env vars
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: PISTON_API_URL
+        sync: false
+      - key: JUDGE0_API_URL
+        sync: false
+      - key: JUDGE0_API_KEY
+        sync: false
+      - key: STT_API_URL
+        sync: false
+      - key: STT_API_KEY
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: ADMIN_SEED_EMAIL
+        sync: false
+      - key: ADMIN_SEED_PASSWORD
+        sync: false

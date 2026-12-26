@@ -1,0 +1,30 @@
+# Dependencies & virtualenvs
+node_modules
+backend/.venv
+.venv
+
+# Build artifacts & caches
+dist
+dist-ssr
+**/__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+
+# Secrets & local state (NEVER bake into image)
+.env
+.env.*
+backend/.env
+backend/.env.*
+*.db
+backend/*.db
+backend/uploads
+.git
+.gitignore
+.netlify
+.vercel
+
+# Docs & tests
+README.md
+DEPLOYMENT.md
+backend/tests
