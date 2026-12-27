@@ -9,7 +9,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from sqlalchemy import text
 from app.core.config import settings
-from app.core.database import Base, SessionLocal, engine
+from app.core.database import SessionLocal, engine
+from app.core.schema_check import ensure_schema_safely
 from app.core.security import hash_password
 import app.models  # noqa: F401 — ensure all tables are registered
 from app.models.user import User
@@ -71,7 +72,7 @@ async def lifespan(app: FastAPI):
     if settings.is_production and not settings.is_postgres:
         logger.warning("DATABASE WARNING: Running without PostgreSQL in production mode. Set DATABASE_URL to your managed PostgreSQL connection string.")
 
-    Base.metadata.create_all(bind=engine)
+    ensure_schema_safely(engine)
     db = SessionLocal()
     try:
         ensure_job_sources(db)

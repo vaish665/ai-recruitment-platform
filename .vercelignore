@@ -1,0 +1,28 @@
+# Backend, virtualenvs, and local databases (deployed separately)
+backend
+*.db
+*.sqlite
+*.sqlite3
+
+# Secrets & local environment files (set VITE_API_BASE_URL in Vercel Dashboard)
+.env
+.env.*
+!.env.example
+
+# Dependencies & local state
+node_modules
+.git
+.gitignore
+.netlify
+.vercel
+.pytest_cache
+__pycache__
+
+# Container / other host configs & docs
+Dockerfile
+.dockerignore
+render.yaml
+netlify.toml
+README.md
+DEPLOYMENT.md
+*.log

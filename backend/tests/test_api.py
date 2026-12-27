@@ -67,6 +67,13 @@ def test_spa_fallback_serving(tmp_path):
         assert "SPA_INDEX" in client.get("/../../etc/passwd").text
 
 
+def test_all_model_foreign_key_types_match():
+    from app.core.schema_check import find_model_fk_mismatches
+
+    mismatches = find_model_fk_mismatches()
+    assert mismatches == [], f"SQLAlchemy FK type mismatches found: {mismatches}"
+
+
 def test_auth_candidate_and_recruiter_workflow():
     with TestClient(app) as client:
         # Candidate registration
