@@ -4,6 +4,15 @@ A full-stack B.Tech final-year major project featuring **genuine real-time job d
 
 ---
 
+## Live Deployment
+
+- **Frontend (Vercel):** https://ai-recruitment-platform-inky.vercel.app
+- **Backend API (Railway):** https://smartrecruit-ai-api-production.up.railway.app
+- **API Health Check:** https://smartrecruit-ai-api-production.up.railway.app/api/health
+- **Interactive API Docs (Swagger):** https://smartrecruit-ai-api-production.up.railway.app/docs
+
+---
+
 ## Architecture & Stack
 
 - **Frontend (root)**: React 18, Vite 6, Tailwind CSS, React Router, Axios, Recharts, Lucide Icons
