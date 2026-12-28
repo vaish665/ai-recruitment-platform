@@ -40,7 +40,6 @@ function isSafeHttpUrl(url) {
 export function LiveJobsPage() {
   const { user, notify } = useAuth();
   const [jobs, setJobs] = useState([]);
-  const [providers, setProviders] = useState([]);
   const [lastSync, setLastSync] = useState(null);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -49,7 +48,6 @@ export function LiveJobsPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
-  const [providersError, setProvidersError] = useState('');
 
   // Raw input values (instant typing) + debounced query values (API requests)
   const [qInput, setQInput] = useState('');
@@ -82,17 +80,6 @@ export function LiveJobsPage() {
     }, 300);
     return () => clearTimeout(timer);
   }, [locationInput, location]);
-
-  const fetchProviders = useCallback(async () => {
-    setProvidersError('');
-    try {
-      const provRes = await api.get('/jobs/providers');
-      const list = Array.isArray(provRes?.data?.providers) ? provRes.data.providers : [];
-      setProviders(list);
-    } catch (err) {
-      setProvidersError(err.message || 'Unable to load provider status.');
-    }
-  }, []);
 
   const fetchJobs = useCallback(async (attempt = 0) => {
     const reqId = attempt === 0 ? ++jobsReqIdRef.current : jobsReqIdRef.current;
@@ -159,10 +146,6 @@ export function LiveJobsPage() {
   }, [q, location, workMode, experienceLevel, jobType, sourceType, page, pageSize]);
 
   useEffect(() => {
-    fetchProviders();
-  }, [fetchProviders]);
-
-  useEffect(() => {
     fetchJobs();
     return () => {
       if (abortRef.current) abortRef.current.abort();
@@ -197,7 +180,6 @@ export function LiveJobsPage() {
         limit_per_provider: 25,
       });
       notify(`Sync complete: ${data.total_inserted} new, ${data.total_updated} updated.`, 'success');
-      await fetchProviders();
       if (page !== 1) {
         setPage(1);
       } else {
@@ -231,16 +213,12 @@ export function LiveJobsPage() {
   const hasActiveFilters = Boolean(
     q.trim() || location.trim() || workMode || experienceLevel || jobType || sourceType
   );
-  const providersActiveTotal = providers.reduce(
-    (sum, p) => sum + (Number(p.active_jobs_count) || 0),
-    0
-  );
   const startIndex = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const endIndex = Math.min(page * pageSize, total);
 
   const content = (
     <div className="space-y-5">
-      {/* Header + Provider Status Strip */}
+      {/* Header */}
       <div className="card p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -256,38 +234,9 @@ export function LiveJobsPage() {
           </div>
           <button onClick={handleRefreshProviders} disabled={refreshing} className="btn-primary">
             <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
-            {refreshing ? 'Refreshing Providers...' : 'Refresh Live Jobs'}
+            {refreshing ? 'Refreshing Jobs...' : 'Refresh Live Jobs'}
           </button>
         </div>
-
-        {/* Provider Chips */}
-        {providers.length > 0 && (
-          <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
-            {providers.map((p) => {
-              const color =
-                p.last_sync_status === 'ok'
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                  : p.last_sync_status === 'not_configured'
-                  ? 'bg-amber-50 text-amber-700 border-amber-200'
-                  : p.last_sync_status === 'error'
-                  ? 'bg-rose-50 text-rose-700 border-rose-200'
-                  : 'bg-slate-100 text-slate-600 border-slate-200';
-              return (
-                <span key={p.slug} className={`badge border ${color}`} title={p.last_error || p.docs_url}>
-                  {p.name}:{' '}
-                  {p.last_sync_status === 'not_configured'
-                    ? 'Not Connected (API key missing)'
-                    : `${p.last_sync_status} (${p.active_jobs_count})`}
-                </span>
-              );
-            })}
-          </div>
-        )}
-        {providersError && (
-          <div className="mt-3 text-xs text-amber-700">
-            Provider status unavailable: {providersError}
-          </div>
-        )}
       </div>
 
       {/* Filters */}
@@ -436,7 +385,6 @@ export function LiveJobsPage() {
             type="button"
             onClick={() => {
               fetchJobs();
-              fetchProviders();
             }}
             className="btn-secondary border-rose-200 bg-white text-xs text-rose-700 hover:bg-rose-100"
           >
@@ -451,12 +399,12 @@ export function LiveJobsPage() {
             <div key={i} className="card h-52 animate-pulse bg-slate-100" />
           ))}
         </div>
-      ) : error ? null : jobs.length === 0 && (hasActiveFilters || providersActiveTotal > 0) ? (
+      ) : error ? null : jobs.length === 0 && hasActiveFilters ? (
         <div className="card p-12 text-center">
           <Search className="mx-auto h-10 w-10 text-slate-300" />
           <h3 className="mt-3 text-base font-bold text-slate-800">No job vacancies match your current filters</h3>
           <p className="mx-auto mt-1 max-w-lg text-sm text-slate-500">
-            There are {providersActiveTotal || total} active live listings available. Try adjusting or clearing your search, location, or job-type filters.
+            Try adjusting or clearing your search, location, or job-type filters to view all available listings.
           </p>
           <button type="button" onClick={clearFilters} className="btn-primary mt-5">
             <X className="h-4 w-4" /> Clear Filters
