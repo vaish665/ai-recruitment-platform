@@ -156,3 +156,77 @@ def test_auth_candidate_and_recruiter_workflow():
         # Clean up test job
         dl = client.delete(f"/api/recruiters/jobs/{created_job_id}", headers=r_headers)
         assert dl.status_code == 200
+
+
+def test_jobs_pagination_and_type_filtering():
+    from app.core.database import SessionLocal
+    from app.models.job import Job, JobSource
+    from app.services.job_providers.base import compute_dedup_hash
+
+    created_ids = []
+    db = SessionLocal()
+    try:
+        src = db.query(JobSource).filter(JobSource.slug == "manual_verified").first()
+        assert src is not None
+        # Insert 3 test listings with real provider job_type variants
+        samples = [
+            ("Test Full Time Role", "UnitTest Co", "Remote", "Full Time"),
+            ("Test Intern Role", "UnitTest Co", "Berlin", "Praktikum"),
+            ("Test Contract Role", "UnitTest Co", "Bengaluru, India", "Freelance"),
+        ]
+        for title, company, loc, jtype in samples:
+            url = f"https://example.com/test/{title.lower().replace(' ', '-')}"
+            dh = compute_dedup_hash(title, company, loc, url)
+            existing = db.query(Job).filter(Job.dedup_hash == dh).first()
+            if existing:
+                db.delete(existing)
+                db.commit()
+            job = Job(
+                source_id=src.id,
+                dedup_hash=dh,
+                is_external=True,
+                is_verified=True,
+                title=title,
+                company=company,
+                location=loc,
+                country=loc,
+                work_mode="remote" if loc == "Remote" else "onsite",
+                job_type=jtype,
+                experience_level="Mid",
+                required_skills=["Python"],
+                description=f"Test description for {title}.",
+                apply_url=url,
+                status="active",
+            )
+            db.add(job)
+            db.flush()
+            created_ids.append(job.id)
+        db.commit()
+
+        with TestClient(app) as client:
+            res = client.get("/api/jobs", params={"page": 1, "page_size": 100})
+            assert res.status_code == 200
+            body = res.json()
+            assert "total_pages" in body
+            assert body["page_size"] == 100
+
+            ft = client.get("/api/jobs", params={"q": "Test Full Time Role", "job_type": "Full-time"})
+            assert ft.status_code == 200
+            assert ft.json()["total"] == 1
+
+            intern = client.get("/api/jobs", params={"q": "Test Intern Role", "job_type": "Internship"})
+            assert intern.status_code == 200
+            assert intern.json()["total"] == 1
+
+            contract = client.get("/api/jobs", params={"q": "Test Contract Role", "job_type": "Contract"})
+            assert contract.status_code == 200
+            assert contract.json()["total"] == 1
+
+            loc = client.get("/api/jobs", params={"location": "Bengaluru"})
+            assert loc.status_code == 200
+            assert any(j["title"] == "Test Contract Role" for j in loc.json()["items"])
+    finally:
+        if created_ids:
+            db.query(Job).filter(Job.id.in_(created_ids)).delete(synchronize_session=False)
+            db.commit()
+        db.close()
