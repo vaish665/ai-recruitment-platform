@@ -40,6 +40,9 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res,
   (err) => {
+    if (axios.isCancel(err) || err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED') {
+      return Promise.reject(err);
+    }
     const message =
       err?.response?.data?.detail ||
       (err?.code === 'ECONNABORTED'

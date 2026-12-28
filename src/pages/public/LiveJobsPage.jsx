@@ -66,20 +66,22 @@ export function LiveJobsPage() {
 
   // Debounce search & location inputs so rapid typing never floods the API
   useEffect(() => {
+    if (qInput === q) return;
     const timer = setTimeout(() => {
       setQ(qInput);
       setPage(1);
     }, 300);
     return () => clearTimeout(timer);
-  }, [qInput]);
+  }, [qInput, q]);
 
   useEffect(() => {
+    if (locationInput === location) return;
     const timer = setTimeout(() => {
       setLocation(locationInput);
       setPage(1);
     }, 300);
     return () => clearTimeout(timer);
-  }, [locationInput]);
+  }, [locationInput, location]);
 
   const fetchProviders = useCallback(async () => {
     setProvidersError('');
@@ -92,9 +94,9 @@ export function LiveJobsPage() {
     }
   }, []);
 
-  const fetchJobs = useCallback(async () => {
-    const reqId = ++jobsReqIdRef.current;
-    if (abortRef.current) {
+  const fetchJobs = useCallback(async (attempt = 0) => {
+    const reqId = attempt === 0 ? ++jobsReqIdRef.current : jobsReqIdRef.current;
+    if (attempt === 0 && abortRef.current) {
       abortRef.current.abort();
     }
     const controller = new AbortController();
@@ -130,15 +132,29 @@ export function LiveJobsPage() {
       setTotal(totalCount);
       setTotalPages(computedPages);
       setLastSync(payload.last_external_sync_at || null);
+      setLoading(false);
     } catch (err) {
-      if (err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED') return;
-      if (reqId !== jobsReqIdRef.current) return;
-      setJobs([]);
-      setError(err.message || 'Unable to load job vacancies.');
-    } finally {
-      if (reqId === jobsReqIdRef.current) {
-        setLoading(false);
+      if (
+        err?.name === 'CanceledError' ||
+        err?.code === 'ERR_CANCELED' ||
+        err?.message === 'canceled' ||
+        controller.signal.aborted
+      ) {
+        return;
       }
+      if (reqId !== jobsReqIdRef.current) return;
+
+      // Retry once automatically on transient network/cold-start failure
+      if (attempt < 1) {
+        await new Promise((r) => setTimeout(r, 800));
+        if (reqId === jobsReqIdRef.current && !controller.signal.aborted) {
+          return fetchJobs(attempt + 1);
+        }
+        return;
+      }
+
+      setError(err.message || 'Unable to load job vacancies.');
+      setLoading(false);
     }
   }, [q, location, workMode, experienceLevel, jobType, sourceType, page, pageSize]);
 
@@ -181,8 +197,12 @@ export function LiveJobsPage() {
         limit_per_provider: 25,
       });
       notify(`Sync complete: ${data.total_inserted} new, ${data.total_updated} updated.`, 'success');
-      setPage(1);
-      await Promise.all([fetchProviders(), fetchJobs()]);
+      await fetchProviders();
+      if (page !== 1) {
+        setPage(1);
+      } else {
+        await fetchJobs();
+      }
     } catch (err) {
       notify(err.message, 'error');
     } finally {
